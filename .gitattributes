@@ -1,0 +1,9 @@
+# Auto detect text files and perform LF normalization
+* text=auto
+
+# Enforce Unix line endings for shell scripts and HDL/TCL files
+*.sh text eol=lf
+*.tcl text eol=lf
+*.vhd text eol=lf
+*.v text eol=lf
+*.sv text eol=lf

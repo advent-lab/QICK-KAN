@@ -1,0 +1,10 @@
+# Training environment (Python 3.10). Exact versions of the packages the code imports.
+# torch: the CUDA 12.6 build was used (pip index https://download.pytorch.org/whl/cu126);
+# the CPU build works for every step.
+numpy==1.26.4
+torch==2.8.0
+brevitas==0.12.1
+joblib==1.6.0
+PyYAML==6.0.3
+h5py==3.16.0
+scipy==1.15.3

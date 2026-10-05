@@ -1,0 +1,16 @@
+# Simulation environment for the L2 stream ladder (rtl/sim/test_mq_tree_pyverilator.py,
+# rtl/pack_mq_chain_handoff.py). Verilator must stay at 4.228 (Verilator 5 breaks pyverilator).
+# After creating it, apply the one-line pyverilator patch described in README.md and put
+# this environment's bin/ on PATH (the verilator binary and the conda C++ toolchain).
+name: qick-kan-sim
+channels:
+  - conda-forge
+dependencies:
+  - python=3.10
+  - verilator=4.228
+  - cxx-compiler=2.0.0
+  - numpy=2.2.6
+  - pip
+  - pip:
+      - pyverilator==0.7.0
+      - tclwrapper==0.0.1

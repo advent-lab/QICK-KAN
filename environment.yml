@@ -1,0 +1,16 @@
+# Training environment: search, retraining, test evaluation, RTL emission, pricing, bundle builder.
+name: qick-kan
+channels:
+  - conda-forge
+dependencies:
+  - python=3.10
+  - pip
+  - pip:
+      - --extra-index-url https://download.pytorch.org/whl/cu126
+      - numpy==1.26.4
+      - torch==2.8.0
+      - brevitas==0.12.1
+      - joblib==1.6.0
+      - PyYAML==6.0.3
+      - h5py==3.16.0
+      - scipy==1.15.3
