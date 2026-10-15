@@ -1,10 +1,8 @@
 # QICK-KAN: Matched Filter + Quantized KAN Qubit Readout for FPGAs
 
 This repository implements the QICK-KAN (KANELE-Q) design flow: a superconducting-qubit
-state discriminator for FPGAs composed of a per-qubit matched filter (MF) front end whose
-output is quantized directly into the codes of a quantized Kolmogorov-Arnold network
-(KAN) classifier ([KANELE](https://github.com/Duchstf/KANELE): each spline edge is one
-LUT ROM). The architecture (window start, filter window count, pre-shift, KAN layer widths,
+state discriminator for FPGAs composed of a per-qubit matched filter (MF) front end and a quantized Kolmogorov-Arnold network
+(KAN) classifier ([KANELE](https://github.com/Duchstf/KANELE). The architecture (window start, filter window count, pre-shift, KAN layer widths,
 bit-widths, grid size, spline order) is optimized via differential evolution (DE)
 guided by an objective combining validation fidelity with a cost model fitted to
 Vivado out-of-context implementation measurements. Winning designs are retrained, evaluated
