@@ -4,7 +4,7 @@ title: "QICK-KAN: automated generation of QICK-compatible KAN-based qubit readou
 type: software
 version: "1.0.0"
 license: MIT
-repository-code: "https://github.com/malifarooq/QICK-KAN"
+repository-code: "https://github.com/advent-lab/QICK-KAN"
 keywords:
   - qubit readout
   - FPGA
