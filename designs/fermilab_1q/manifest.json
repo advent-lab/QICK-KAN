@@ -1,0 +1,132 @@
+{
+ "generated": "2026-12-17T00:17:36",
+ "emitter": "rtl/emit_mq_design.py",
+ "checkpoint": null,
+ "layout": [
+  1
+ ],
+ "preproc": {
+  "num_filter": [
+   2
+  ],
+  "pre_shift": [
+   4
+  ],
+  "use_rmf": [
+   0
+  ],
+  "sig_start": 50,
+  "sig_length": 450
+ },
+ "kan_config": {
+  "hidden_layers": [
+   8
+  ],
+  "input_bitwidth": 6,
+  "hidden_bitwidth": 5,
+  "output_bitwidth": 6,
+  "grid_size": 10,
+  "spline_order": 3,
+  "prune_threshold": 0.05
+ },
+ "kan_layers": [
+  4,
+  8,
+  2
+ ],
+ "kan_layers_bitwidth": [
+  6,
+  5,
+  6
+ ],
+ "groups": [
+  {
+   "q": 1,
+   "kind": "mf",
+   "nf": 2,
+   "s_m": 4,
+   "s_n": 0,
+   "module": "pp_q1_mf",
+   "f0": 0,
+   "f1": 4,
+   "n_used": 450,
+   "tail": 0,
+   "S2": 16,
+   "weight_w": 11,
+   "acc_w": 29,
+   "preloads": [
+    2854635,
+    2794306,
+    1906353,
+    2045951
+   ],
+   "code_agreement": 0.9972833333333333,
+   "code_maxdiff": 1,
+   "calib_agreement": 0.9972,
+   "calib_maxdiff": 1,
+   "margin_bound_bins_max": 0.04938043192095089,
+   "fold_tier": 1,
+   "a_f_codes_per_unit": [
+    2.0972494530906936e-05,
+    1.2135200564955931e-05,
+    1.5094951278780123e-05,
+    1.1247424525950329e-05
+   ]
+  }
+ ],
+ "fold_calibration": {
+  "split": "fit",
+  "n": 20000,
+  "n_calib_const": 20000,
+  "seed": 33,
+  "val_frac": 0.15,
+  "val_seed": 1234
+ },
+ "data": {
+  "demod_cache": "data/fermilab",
+  "label_cache": "data/fermilab"
+ },
+ "window_samples": 450,
+ "window_gate": {
+  "start": 50,
+  "length": 450,
+  "trace_len": 770,
+  "registered": true
+ },
+ "kan_latency_cycles": 4,
+ "kan_output_register": "after saturation",
+ "mf_use_dsp": true,
+ "kan_options": {
+  "n_add": 4,
+  "rom_latency": 0,
+  "comb_argmax": true,
+  "argmax_levels": 0,
+  "max_fan_in_per_layer": [
+   4,
+   8
+  ]
+ },
+ "argmax": {
+  "module": "argmax_c2_w6_l0",
+  "classes": 2,
+  "levels_per_stage": 0,
+  "latency": 0
+ },
+ "decision_latency_cycles": {
+  "mq_folded": 5
+ },
+ "val_fidelity": {
+  "table_path": 0.9625024729761361,
+  "folded_path": 0.9625098673475406,
+  "reference": 0.9625024729761361,
+  "per_qubit_folded": {
+   "1": 0.9625098673475405
+  }
+ },
+ "verify_split": "val",
+ "n_val_shots": 135000,
+ "n_sim_vectors": 200,
+ "fpga_part": "xczu7ev-ffvc1156-2-e",
+ "clock_ns": 5.0,
+ "sim_vectors": "200 validation shots of the Fermilab dataset (Zenodo 10.5281/zenodo.14427490, CC-BY-4.0)"
+}

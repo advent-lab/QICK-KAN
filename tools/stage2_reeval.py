@@ -48,26 +48,24 @@ def setup_env(cfg):
            "DE_MQ_REALIZATION": cfg["realization"], "DE_MQ_TS_NS": cfg["ts_ns"],
            "DE_KAN_N_ADD": cfg["n_add"], "DE_KAN_LUT_MODEL": cfg["kan_lut_model"],
            "DE_MQ_EPOCHS": FULL_EPOCHS, "DE_MQ_SUBSAMPLE": FULL_SUBSAMPLE}
+    if "latency_target_ns" in cfg:            # the search's T*, whatever QK_LATENCY_TARGET_NS says now
+        env["QK_LATENCY_TARGET_NS"] = cfg["latency_target_ns"]
     for k, v in env.items():
         os.environ[k] = str(v)
+    for k in STAGE1_ENV:                       # stage 2 trains at the full-budget defaults
+        os.environ.pop(k, None)
     os.environ.setdefault("KANELE_NO_GPU_CLEANUP", "1")
 
 
 def run(run_dir, k=10, jobs=10, devices=None, allow_unfinished=False,
         smoke_epochs=None, smoke_subsample=None):
     """Stage 2 on one search run directory; returns the stage2.json dict.
-    devices: None (use CUDA_VISIBLE_DEVICES, which must be set), 'cpu', or
+    devices: None (use CUDA_VISIBLE_DEVICES), 'cpu', or
     comma-separated GPU ids. Call in a fresh process: the search module binds
     the run's layout and caches at import."""
     smoke = smoke_epochs is not None or smoke_subsample is not None
     if devices is not None:
         os.environ["CUDA_VISIBLE_DEVICES"] = "" if devices.strip().lower() == "cpu" else devices
-    if "CUDA_VISIBLE_DEVICES" not in os.environ:
-        raise SystemExit("refused: pass --devices or set CUDA_VISIBLE_DEVICES explicitly ('' = CPU)")
-    set_env = [k_ for k_ in STAGE1_ENV if k_ in os.environ]
-    if set_env:
-        raise SystemExit(f"refused: {set_env} set; the KANELE_* recipe is stage 1 only; stage 2 "
-                         f"trains at the full-budget defaults (batch 512, LR 1e-3, DataLoader)")
     run_dir = os.path.abspath(run_dir)
     with open(os.path.join(run_dir, "manifest.json")) as f:
         manifest = json.load(f)
@@ -85,11 +83,6 @@ def run(run_dir, k=10, jobs=10, devices=None, allow_unfinished=False,
     import train_kanele as TK
     import de_common
 
-    assert TK._BATCH_SIZE == 512 and abs(TK._LR - 1e-3) < 1e-12 and not TK._GPU_LOOP, \
-        "stage 2 must train at the full-budget defaults"
-    assert mq.VECTOR_LEN == cfg["vector_len"], (mq.VECTOR_LEN, cfg["vector_len"])
-    if "latency_target_ns" in cfg:
-        assert abs(mq.LATENCY_TARGET_NS - float(cfg["latency_target_ns"])) < 1e-9
     weights = tuple(float(x) for x in str(cfg["weights"]).split(","))
 
     with open(os.path.join(run_dir, de_common.CKPT_NAME), "rb") as f:

@@ -1,0 +1,53 @@
+{
+ "name": "mit_1q_q1",
+ "experiment": "MIT Single Qubit (Q1)",
+ "role": "headline",
+ "track": "lienhard_q1",
+ "window_end": 500,
+ "vector": [
+  2,
+  4,
+  0,
+  0,
+  500,
+  8,
+  0,
+  24,
+  0,
+  2,
+  3,
+  0
+ ],
+ "layout": [
+  1
+ ],
+ "window_samples": [
+  0,
+  500
+ ],
+ "kan_layers": [
+  4,
+  8,
+  2
+ ],
+ "decision_cycles": 5,
+ "test": {
+  "fidelity_mean": 0.9681,
+  "fidelity_sd": 0.00014,
+  "n_seeds": 5,
+  "per_qubit_mean": {
+   "1": 0.9681
+  }
+ },
+ "post_route": {
+  "tool": "Vivado 2022.2",
+  "part": "xczu49dr-ffvf1760-2-e",
+  "clock_constraint_ns": 3.0,
+  "lut": 902,
+  "lut_window_gate": 22,
+  "ff": 279,
+  "dsp": 2,
+  "bram": 0,
+  "achievable_period_ns": 2.795
+ }
+}

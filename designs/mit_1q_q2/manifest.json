@@ -1,0 +1,144 @@
+{
+ "generated": "2026-12-17T00:17:25",
+ "emitter": "rtl/emit_mq_design.py",
+ "checkpoint": null,
+ "layout": [
+  2
+ ],
+ "preproc": {
+  "num_filter": [
+   5
+  ],
+  "pre_shift": [
+   5
+  ],
+  "use_rmf": [
+   0
+  ],
+  "sig_start": 0,
+  "sig_length": 500
+ },
+ "kan_config": {
+  "hidden_layers": [
+   8
+  ],
+  "input_bitwidth": 6,
+  "hidden_bitwidth": 6,
+  "output_bitwidth": 6,
+  "grid_size": 6,
+  "spline_order": 3,
+  "prune_threshold": 0.05
+ },
+ "kan_layers": [
+  10,
+  8,
+  2
+ ],
+ "kan_layers_bitwidth": [
+  6,
+  6,
+  6
+ ],
+ "groups": [
+  {
+   "q": 2,
+   "kind": "mf",
+   "nf": 5,
+   "s_m": 5,
+   "s_n": 0,
+   "module": "pp_q2_mf",
+   "f0": 0,
+   "f1": 10,
+   "n_used": 500,
+   "tail": 0,
+   "S2": 16,
+   "weight_w": 14,
+   "acc_w": 30,
+   "preloads": [
+    2380817,
+    2009058,
+    2368952,
+    2281825,
+    2002229,
+    1652560,
+    2725965,
+    1802906,
+    2367500,
+    2608373
+   ],
+   "code_agreement": 0.9983388888888889,
+   "code_maxdiff": 1,
+   "calib_agreement": 0.998415,
+   "calib_maxdiff": 1,
+   "margin_bound_bins_max": 0.02222342858332102,
+   "fold_tier": 1,
+   "a_f_codes_per_unit": [
+    0.00032410887759820015,
+    0.0001919355247620309,
+    0.00015186897192990897,
+    0.00016124705861001633,
+    0.0003883714502122702,
+    0.00013213485525469902,
+    0.00017422388214332225,
+    0.00036203761719316995,
+    0.00027308926896915816,
+    0.00017899962549677113
+   ]
+  }
+ ],
+ "fold_calibration": {
+  "split": "fit",
+  "n": 20000,
+  "n_calib_const": 20000,
+  "seed": 33,
+  "val_frac": 0.15,
+  "val_seed": 1234
+ },
+ "data": {
+  "demod_cache": "data/lienhard",
+  "label_cache": "data/lienhard"
+ },
+ "window_samples": 500,
+ "window_gate": {
+  "start": 0,
+  "length": 500,
+  "trace_len": 1000,
+  "registered": true
+ },
+ "kan_latency_cycles": 5,
+ "kan_output_register": "after saturation",
+ "mf_use_dsp": true,
+ "kan_options": {
+  "n_add": 4,
+  "rom_latency": 0,
+  "comb_argmax": true,
+  "argmax_levels": 0,
+  "max_fan_in_per_layer": [
+   10,
+   8
+  ]
+ },
+ "argmax": {
+  "module": "argmax_c2_w6_l0",
+  "classes": 2,
+  "levels_per_stage": 0,
+  "latency": 0
+ },
+ "decision_latency_cycles": {
+  "mq_folded": 6
+ },
+ "val_fidelity": {
+  "table_path": 0.7251561988596198,
+  "folded_path": 0.7251702653095106,
+  "reference": 0.7251561988596198,
+  "per_qubit_folded": {
+   "2": 0.7251702653095105
+  }
+ },
+ "verify_split": "val",
+ "n_val_shots": 72000,
+ "n_sim_vectors": 200,
+ "fpga_part": "xczu7ev-ffvc1156-2-e",
+ "clock_ns": 5.0,
+ "sim_vectors": "synthetic (tools/tree_golden.py --synthesize 200 --seed 0)"
+}

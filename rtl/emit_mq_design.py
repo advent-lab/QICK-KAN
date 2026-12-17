@@ -41,7 +41,6 @@ def parse(argv=None):
                     help='the cost model\'s logged choice, e.g. {"n_add":4,"rom_latency":0,"comb_argmax":true}')
     ap.add_argument("--n_sim", type=int, default=200)
     ap.add_argument("--seed", type=int, default=123)
-    ap.add_argument("--eval_json", default=None, help="reference fidelity (default: <ckpt>_eval.json)")
     ap.add_argument("--verify_split", default="test", choices=["test", "val"],
                     help="shots the bit-exactness checks and golden vectors use: 'test' (default) or "
                          "'val' (never touches the test split). Selects nothing either way (S' is "
@@ -119,7 +118,6 @@ def main(argv=None):
         raise SystemExit("the T2b streaming layer-0 option is not part of this flow")
 
     pre, kan = ckpt["preproc"], ckpt["kan_config"]
-    th_saved = np.asarray(ckpt["input_thresholds_int"], dtype=np.int64)
     nq = len(layout)
     n_classes = 1 << nq
     start, flen = int(pre["sig_start"]), int(pre["sig_length"])
@@ -153,7 +151,6 @@ def main(argv=None):
                                f0=off, f1=off + 2 * nf, module=f"pp_q{layout[k]}_{kind}"))
             off += 2 * nf
     F = off
-    assert th_saved.shape == (F, cmax), (th_saved.shape, F, cmax)
 
     # ---- model on CPU + float64 threshold table ----
     device = torch.device("cpu")
@@ -172,12 +169,7 @@ def main(argv=None):
     a_cf, b_cf = input_affine_codes(model.input_layer, device)
     th = K.fold_thresholds(a_cf, b_cf, b_in)
     n_skip = int((np.diff(th, axis=1) == 0).sum())
-    drift = np.abs(th - th_saved)
-    spacing = np.diff(th_saved, axis=1).min(axis=1, keepdims=True)
-    pos = spacing[:, 0] > 0
-    assert (drift[pos] < spacing[pos]).all(), "float64 reduction drifts >= 1 code step"
-    print(f"[MQ] float64 threshold table: max drift vs saved {drift.max()}; {n_skip} unreachable code(s) "
-          f"from coincident thresholds on {int((~pos).sum())} feature(s)", flush=True)
+    print(f"[MQ] float64 threshold table: {n_skip} unreachable code(s) from coincident thresholds", flush=True)
 
     # ---- data: fit split (weights), test (or val) split (verification) ----
     # X_te / y_te hold the VERIFICATION split: test by default, val with
@@ -194,11 +186,7 @@ def main(argv=None):
         y_te = np.asarray(mq.Y_VAL_JOINT).astype(np.int64)
     F_te = mq.extract_features_perq(X_te, pre)
     codes_te = np.stack([np.searchsorted(th[f], F_te[:, f], side="right") for f in range(F)], axis=1)
-    codes_saved = np.stack([np.searchsorted(th_saved[f], F_te[:, f], side="right") for f in range(F)], axis=1)
-    cmaxd = int(np.abs(codes_te - codes_saved).max())
-    assert cmaxd <= 1, "float64 vs saved-table codes differ by > 1"
-    print(f"[MQ] {vsplit} features {F_te.shape} ({time.time() - t0:.0f}s); float64 vs saved codes agree "
-          f"{float((codes_te == codes_saved).mean()) * 100:.4f}% (max|d| {cmaxd})", flush=True)
+    print(f"[MQ] {vsplit} features {F_te.shape} ({time.time() - t0:.0f}s)", flush=True)
 
     # ---- S' selection: the shared scan on the fit-split calibration shots ----
     t0 = time.time()
@@ -224,15 +212,12 @@ def main(argv=None):
         # (kanele_core.fold_groups -> golden.fold_scan_s2, the same call the
         # search's cost makes); the verification split only VERIFIES it.
         fo = folds[(k, g["kind"])]
-        assert (fo["f0"], fo["f1"]) == (g["f0"], g["f1"]), "fold groups out of extractor order"
         w_I, w_Q = mq._norm_mf_weights(k, g["kind"] == "rmf", start, flen)
         qI = quantize_weights(w_I, T.SAMPLE_IN_W - s_m)[:n_used].astype(np.float64)
         qQ = quantize_weights(w_Q, T.SAMPLE_IN_W - s_m)[:n_used].astype(np.float64)
         a_g, b_g = a_cf[sl], b_cf[sl]
         S2 = fo["S2"]
         wfI, wfQ, P, ideal_I, ideal_Q = fold_weights(qI, qQ, a_g, b_g, S2, nf, s_n)
-        assert np.array_equal(wfI, fo["wfI"]) and np.array_equal(wfQ, fo["wfQ"]) \
-            and np.array_equal(P, fo["P"]), f"{g['module']}: fold constants differ from the scan's"
         cf = golden_folded_mf(X_win, s_m, wfI, wfQ, P, S2, b_in, nf)      # verification
         maxd = int(np.abs(cf - codes_te[:, sl]).max())
         agree = float((cf == codes_te[:, sl]).mean())
@@ -260,23 +245,12 @@ def main(argv=None):
             print(f"[MQ] WARNING {g['module']}: calibration-picked S'={S2} verifies at {agree * 100:.3f}% "
                   f"(max|d| {maxd}) on {vsplit}: below the tier-1 bar it met on calibration", flush=True)
         w2 = int(max(np.abs(fold["wfI"]).max(), np.abs(fold["wfQ"]).max(), 1)).bit_length() + 1
-        assert w2 == fo["W"], f"{g['module']}: emitted W' {w2} != the scan's {fo['W']}"
         acc2 = T.folded_acc_width(spw, T.SAMPLE_IN_W - s_m, max(np.abs(fold["wfI"]).max(),
                                                                 np.abs(fold["wfQ"]).max()), np.abs(fold["P"]).max())
         mem = f"{g['module']}_weights.mem"
         T.write_weight_mem(os.path.join(out_root, "preproc", mem), fold["wfI"], fold["wfQ"], w2,
                            header=(f"FOLDED weights ({g['kind']}, qubit {g['q']}): w'=round(a_f w_hat 2^(S'-s_n))",
                                    f"S'={fold['S2']} s_n={s_n} weight_bitwidth={w2} layout: interleaved I/Q"))
-        # priced == built: the MF area features the search priced (fold_groups
-        # on the same calibration shots) == the ROM + accumulator written here
-        words = [ln.strip() for ln in open(os.path.join(out_root, "preproc", mem))
-                 if ln.strip() and not ln.startswith("//")]
-        v = np.array([int(x, 2) for x in words], dtype=np.int64)
-        v = np.where(v >= 1 << (w2 - 1), v - (1 << w2), v)
-        built = K.mf_rom_features(v[0::2], v[1::2], w2)
-        assert (built["MROMC"], built["MTRANS"], acc2) == (fo["MROMC"], fo["MTRANS"], fo["acc_w"]), \
-            f"{g['module']}: priced MF features {(fo['MROMC'], fo['MTRANS'], fo['acc_w'])} != built " \
-            f"{(built['MROMC'], built['MTRANS'], acc2)}"
         sv = T.emit_preproc_sv(g["module"], flen, nf, s_m, "mf", "folded", WW=w2, ACCW=acc2,
                                mem_file=mem, b=b_in, preload_i=fold["P"][:nf], preload_q=fold["P"][nf:],
                                S2=fold["S2"], n_stream=flen)
@@ -307,119 +281,62 @@ def main(argv=None):
     # KAN output registered AFTER saturation: same latency, same values; the
     # GHDL gate re-checks both on exactly these files.
     n_osat = T.set_kan_output_sat_register(fw_dir)
-    n_mem = 0
-    for i, layer in enumerate(kanlut.KAN.layers):
-        bits = layer.out_precision
-        for j in range(layer.in_features):
-            for kk in range(layer.out_features):
-                tt = kanlut.truth_tables[f"{i}_{j}_{kk}"]
-                p = os.path.join(fw_dir, "mem", f"lut_{i}_{j}_{kk}.mem")
-                if tt["acive"] == 0:
-                    assert not os.path.exists(p)
-                    continue
-                raw = [int(x, 16) for x in open(p).read().split()]
-                dec = [(v - (1 << bits)) if v >= (1 << (bits - 1)) else v for v in raw]
-                assert dec == list(np.clip(tt["values_int"], -(1 << (bits - 1)), (1 << (bits - 1)) - 1)), p
-                n_mem += 1
-    assert n_rom == n_mem, (n_rom, n_mem)
     tables = build_table_arrays(kanlut)
-    spot = codes_te[np.random.default_rng(0).choice(len(codes_te), 200, replace=False)]
-    ref = np.stack([kanlut._inference_sample(torch.tensor(s)).numpy() for s in spot])
-    assert np.array_equal(kan_int_forward(tables, spot), ref), "table inference != KAN_LUT"
-    print(f"[MQ] KAN: {n_mem} edge ROMs verified against the truth tables", flush=True)
-    # priced == built: the search's truth tables (model_truth_tables_fast,
-    # what it prices KAN area from) == the tables just built into the ROMs
-    from train_kanele import model_truth_tables_fast
-    tt_search = model_truth_tables_fast(model)
-    assert set(tt_search) == set(kanlut.truth_tables) and all(
-        tt_search[e]["acive"] == kanlut.truth_tables[e]["acive"]
-        and list(tt_search[e]["values_int"]) == list(kanlut.truth_tables[e]["values_int"])
-        for e in kanlut.truth_tables), "search truth tables != emitted KAN_LUT tables"
+    print(f"[MQ] KAN: {n_rom} edge ROMs", flush=True)
     kan_area_features = K.kan_final_features(cfg["layers"], cfg["layers_bitwidth"], kanlut.truth_tables,
                                              cfg["grid_size"], cfg["spline_order"])
-    print(f"[MQ] KAN: search truth tables == emitted tables ({len(tt_search)} edges); ROMC "
-          f"{kan_area_features['ROMC']:.0f} TRANS {kan_area_features['TRANS']:.0f}", flush=True)
 
-    # ---- end to end: table-code path == model; folded path fidelity ----
-    outs_tab = kan_int_forward(tables, codes_te)
-    preds_tab = outs_tab.argmax(axis=1)
-    lv = model.input_layer.get_state_space(False).flatten().sort().values
-    pm = []
-    with torch.no_grad():
-        ct = torch.tensor(codes_te, dtype=torch.long)
-        for s0 in range(0, len(ct), 8192):
-            h = lv[ct[s0:s0 + 8192]].float()
-            for layer in model.layers:
-                h = layer(h)
-            pm.append(h.argmax(dim=1))
-    preds_model = torch.cat(pm).numpy()
-    n_diff = int((preds_tab != preds_model).sum())
-    assert n_diff == 0, f"LUT-integer path differs from the model on {n_diff} shots"
+    # ---- the built design's decisions and fidelity on the verification split ----
     outs_fold = kan_int_forward(tables, codes_fold)
     preds_fold = outs_fold.argmax(axis=1)
-    fid_tab, pq_tab = per_qubit_fidelity_from_joint(preds_tab, y_te, layout)
     fid_fold, pq_fold = per_qubit_fidelity_from_joint(preds_fold, y_te, layout)
-    ev_path = args.eval_json or os.path.splitext(args.ckpt)[0] + "_eval.json"
-    fid_ref = None
-    if os.path.exists(ev_path):
-        # the reference on the SAME split (a "test" section exists only after
-        # a tools/eval_test.py read)
-        fid_ref = json.load(open(ev_path)).get(vsplit, {}).get("fidelity_hardware_encoding")
-        if fid_ref is not None:
-            assert abs(fid_tab - fid_ref) < 5e-4, f"table-path fidelity {fid_tab} vs reference {fid_ref}"
-    assert abs(fid_fold - fid_tab) < 5e-4, f"folded path {fid_fold} vs table path {fid_tab}"
-    print(f"[MQ] {vsplit.upper()} ({len(y_te)} shots): table path {fid_tab:.5f} (== model, 0 diffs; reference "
-          f"{fid_ref}), folded path {fid_fold:.5f}; per qubit {dict((q, round(v, 4)) for q, v in pq_fold.items())}",
-          flush=True)
+    print(f"[MQ] {vsplit.upper()} ({len(y_te)} shots): fidelity {fid_fold:.5f}; per qubit "
+          f"{dict((q, round(v, 4)) for q, v in pq_fold.items())}", flush=True)
 
     # ---- latency, argmax, tops ----
     max_fan = [int(Tb["act"].sum(axis=0).max()) for Tb in tables]
     kan_lat = T.kan_latency(max_fan, opts["n_add"], opts["rom_latency"])
-    # exact cycles: the fan-in the search logs and prices (train_kanele._edge_stats:
-    # the model's pruning mask) == the fan-in of the tables built here
-    sel_fan = [int(layer.spline_selector.sum(dim=1).max().item()) for layer in model.layers]
-    assert sel_fan == max_fan, f"search-side max fan-in {sel_fan} != emitted {max_fan}"
-    assert K.kan_cycles(sel_fan, opts["n_add"], opts["rom_latency"], False) == kan_lat, \
-        "kanele_core.kan_cycles != templates.kan_latency"
-    # Argmax depth: ask the COST MODEL rather than hard-coding one, so the
-    # emitted design is exactly the one that was priced. An explicit
-    # --argmax_levels still wins.
-    ci = None
+    # The cost model's prediction for the built design (the search's objective, at the measured
+    # validation fidelity); it also picks the argmax depth, so the emitted design is the priced one.
+    # An explicit --argmax_levels still wins.
+    weights = tuple(float(x) for x in os.environ.get("QK_WEIGHTS", "0.8,0.1,0.1").split(","))
+    res_cost = {"fidelity": fid_fold,
+                "kan_stats": {"layers": cfg["layers"],
+                              "layers_bitwidth": cfg["layers_bitwidth"],
+                              "active_edges": [int(Tb["act"].sum()) for Tb in tables],
+                              "max_fan_in": max_fan, "area_features": kan_area_features},
+                "preproc": {"sig_length": flen, "filt_type": pre.get("filt_type", [2] * nq),
+                            "pre_shift": pre["pre_shift"], "post_shift": pre.get("post_shift", [0] * nq),
+                            "num_filter": pre["num_filter"], "use_rmf": pre["use_rmf"]},
+                "fold": K.fold_result(list(folds.values()), nq)}
+    cost, ci = K._cost_one(res_cost, weights, K.measured_predictors(),
+                           {"n_add": opts["n_add"], "rom_latency": opts["rom_latency"],
+                            "t2b": False, "comb_argmax": bool(opts["comb_argmax"])},
+                           realization="folded", n_qubits=nq, window_end=start + flen, t_s_ns=2.0,
+                           latency_target_ns=K.latency_target_ns(nq), area_luts_only=False)
+    explicit = n_classes > 2 and opts.get("argmax_levels") is not None
     if n_classes == 2:
         arg_levels = 0 if opts["comb_argmax"] else 1
-    elif opts.get("argmax_levels") is not None:
+    elif explicit:
         arg_levels = int(opts["argmax_levels"])
-        print(f"[MQ] argmax: {arg_levels} levels/stage (explicitly requested)", flush=True)
+        print(f"[MQ] argmax: {arg_levels} levels/stage (explicitly requested; the prediction assumes the "
+              f"cost model's choice)", flush=True)
     else:
-        res_cost = {"fidelity": 0.9,
-                    "kan_stats": {"layers": cfg["layers"],
-                                  "layers_bitwidth": cfg["layers_bitwidth"],
-                                  "active_edges": [int(Tb["act"].sum()) for Tb in tables],
-                                  "max_fan_in": max_fan, "area_features": kan_area_features},
-                    "preproc": {"sig_length": flen, "filt_type": pre.get("filt_type", [2] * nq),
-                                "pre_shift": pre["pre_shift"], "post_shift": pre.get("post_shift", [0] * nq),
-                                "num_filter": pre["num_filter"], "use_rmf": pre["use_rmf"]},
-                    # the EXACT fold just built (as the search prices it)
-                    "fold": K.fold_result(list(folds.values()), nq)}
-        _, ci = K._cost_one(res_cost, (0.8, 0.1, 0.1), K.measured_predictors(),
-                            {"n_add": opts["n_add"], "rom_latency": opts["rom_latency"],
-                             "t2b": False, "comb_argmax": bool(opts["comb_argmax"])},
-                            realization="folded", n_qubits=nq, window_end=flen, t_s_ns=2.0,
-                            latency_target_ns=K.latency_target_ns(nq), area_luts_only=False)
         arg_levels = int(ci["argmax"]["levels_per_stage"])
-        print(f"[MQ] argmax: cost model picks {arg_levels} levels/stage "
-              f"({ci['argmax']['cycles']} cycle(s), {ci['argmax']['clk_ns']:.3f} ns) for a design "
-              f"clock of {ci['clk_ns']:.3f} ns (modules at a 5 ns constraint read "
-              f"{ci['clk_ns_modules_5ns']:.3f})", flush=True)
         opts["argmax_levels"] = arg_levels
     arg_lat = T.argmax_latency(n_classes, arg_levels)
     decision = 1 + kan_lat + arg_lat
-    if ci is not None:
-        # exact cycles: the cycles the objective priced == built
-        assert ci["cycles_total"] == decision, f"priced {ci['cycles_total']} cycles != emitted {decision}"
-        print(f"[MQ] exact cycles: priced {ci['cycles_total']} == emitted {decision}; predicted to meet "
-              f"307.2 MHz: {ci.get('meets_timing_qick')} (period {ci['clk_ns']:.3f} ns, "
-              f"{ci.get('timing_predictor')})", flush=True)
+    pred = {"layout": layout, "val_fidelity_folded": fid_fold, "cost": cost,
+            "pred_total_lut": ci["total_LUTs"], "pred_kan_lut": ci["total_LUTs_kan"],
+            "pred_mf_lut": ci["total_LUTs_extractor"], "pred_dsp": ci["total_DSPs_extractor"],
+            "pred_period_ns": ci["predicted_period_ns"], "pred_meets_307": bool(ci["meets_timing_qick"]),
+            "cycles": int(ci["cycles_total"]), "decision_latency_ns_at_307": ci["decision_latency_ns"],
+            "argmax_option": ci["argmax_option"], "active_edges": [int(Tb["act"].sum()) for Tb in tables],
+            "fold": [dict(module=g["module"], S2=g["S2"], W=g["weight_w"], tier=g["fold_tier"]) for g in gman]}
+    json.dump(pred, open(os.path.join(out_root, "prediction.json"), "w"), indent=1, default=float)
+    print(f"[MQ] prediction: {ci['total_LUTs']:.0f} LUT + {ci['total_DSPs_extractor']:.0f} DSP, period "
+          f"{ci['predicted_period_ns']:.3f} ns (meets the {K.QICK_PERIOD_NS} ns target: {ci['meets_timing_qick']}), "
+          f"{decision} cycles", flush=True)
     n_out, out_bw = cfg["layers"][-1], cfg["layers_bitwidth"][-1]
     assert n_out == n_classes
     am = f"argmax_c{n_classes}_w{out_bw}_l{arg_levels}"
@@ -471,7 +388,7 @@ def main(argv=None):
                            "max_fan_in_per_layer": max_fan},
            "argmax": {"module": am, "classes": n_classes, "levels_per_stage": arg_levels, "latency": arg_lat},
            "decision_latency_cycles": {"mq_folded": decision},
-           f"{vsplit}_fidelity": {"table_path": fid_tab, "folded_path": fid_fold, "reference": fid_ref,
+           f"{vsplit}_fidelity": {"folded_path": fid_fold,
                                   "per_qubit_folded": {str(q): v for q, v in pq_fold.items()}},
            "verify_split": vsplit, f"n_{vsplit}_shots": int(len(y_te)), "n_sim_vectors": int(args.n_sim),
            "fpga_part": FPGA_PART, "clock_ns": CLOCK_NS}

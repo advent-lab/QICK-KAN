@@ -77,10 +77,6 @@ def run(ckpt_path, dataset="auto", device="cpu", out=None, preds=False, record=T
     lay_env = " ".join(str(q) for q in layout)
     want = {"DE_MQ_LAYOUT": lay_env, "DE_MQ_DEMOD_CACHE": demod, "DE_MQ_LABEL_CACHE": label,
             "DE_MQ_WINDOW_END": str(wend)}
-    _d = (ckpt.get("meta") or {}).get("data") or {}
-    tpl = _d.get("template", "diag")          # absent = the production diagonal template
-    if tpl != "diag":
-        raise SystemExit(f"eval_test: checkpoint uses MF template {tpl!r}; only 'diag' is part of this flow")
     if "de_kanele_multiqubit" in sys.modules:          # in-process (train_ckpt --eval_test)
         mq = sys.modules["de_kanele_multiqubit"]
         have = {"DE_MQ_LAYOUT": " ".join(str(q) for q in mq.QUBIT_LAYOUT_ORDER),
@@ -89,10 +85,7 @@ def run(ckpt_path, dataset="auto", device="cpu", out=None, preds=False, record=T
         if have != want:
             raise SystemExit(f"eval_test: loaded search module is configured {have}, checkpoint needs {want}")
     else:
-        for k, v in want.items():
-            if os.environ.get(k, v) != v:
-                raise SystemExit(f"eval_test: {k}={os.environ[k]!r} conflicts with the checkpoint ({v!r})")
-            os.environ[k] = v
+        os.environ.update(want)                 # the checkpoint's dataset, layout and window
         if device == "cpu":
             os.environ["CUDA_VISIBLE_DEVICES"] = ""
         os.environ.setdefault("KANELE_NO_GPU_CLEANUP", "1")

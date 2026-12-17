@@ -14,7 +14,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))
 import qk_config  # noqa: E402
 
-PART = "xczu49dr-ffvf1760-2-e"
+PART = os.environ.get("QK_PART") or "xczu49dr-ffvf1760-2-e"   # $QK_PART overrides
 
 TCL = """# Multi-qubit full-chain OOC ({nq} qubits, {clk} ns constraint)
 # Clock = {clk} - WNS; decision latency cycles in configs.csv.

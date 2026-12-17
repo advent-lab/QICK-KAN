@@ -1,0 +1,144 @@
+{
+ "generated": "2026-12-17T00:15:10",
+ "emitter": "rtl/emit_mq_design.py",
+ "checkpoint": null,
+ "layout": [
+  4
+ ],
+ "preproc": {
+  "num_filter": [
+   5
+  ],
+  "pre_shift": [
+   7
+  ],
+  "use_rmf": [
+   0
+  ],
+  "sig_start": 50,
+  "sig_length": 450
+ },
+ "kan_config": {
+  "hidden_layers": [
+   8
+  ],
+  "input_bitwidth": 6,
+  "hidden_bitwidth": 5,
+  "output_bitwidth": 6,
+  "grid_size": 10,
+  "spline_order": 2,
+  "prune_threshold": 0.05
+ },
+ "kan_layers": [
+  10,
+  8,
+  2
+ ],
+ "kan_layers_bitwidth": [
+  6,
+  5,
+  6
+ ],
+ "groups": [
+  {
+   "q": 4,
+   "kind": "mf",
+   "nf": 5,
+   "s_m": 7,
+   "s_n": 0,
+   "module": "pp_q4_mf",
+   "f0": 0,
+   "f1": 10,
+   "n_used": 450,
+   "tail": 0,
+   "S2": 16,
+   "weight_w": 16,
+   "acc_w": 29,
+   "preloads": [
+    6781843,
+    6225731,
+    3983900,
+    3166124,
+    2084561,
+    465856,
+    -638379,
+    -1172944,
+    1910535,
+    6828604
+   ],
+   "code_agreement": 0.9994819444444445,
+   "code_maxdiff": 1,
+   "calib_agreement": 0.99952,
+   "calib_maxdiff": 1,
+   "margin_bound_bins_max": 0.006715002989667762,
+   "fold_tier": 1,
+   "a_f_codes_per_unit": [
+    0.002184326354348178,
+    0.001532198376759347,
+    0.0010641192542506235,
+    0.0008568286769771198,
+    0.000903618887420126,
+    0.002442985525650399,
+    0.0017851848473661941,
+    0.0031506143456033163,
+    0.008840529735633878,
+    0.004484026425307329
+   ]
+  }
+ ],
+ "fold_calibration": {
+  "split": "fit",
+  "n": 20000,
+  "n_calib_const": 20000,
+  "seed": 33,
+  "val_frac": 0.15,
+  "val_seed": 1234
+ },
+ "data": {
+  "demod_cache": "data/lienhard",
+  "label_cache": "data/lienhard"
+ },
+ "window_samples": 450,
+ "window_gate": {
+  "start": 50,
+  "length": 450,
+  "trace_len": 1000,
+  "registered": true
+ },
+ "kan_latency_cycles": 5,
+ "kan_output_register": "after saturation",
+ "mf_use_dsp": true,
+ "kan_options": {
+  "n_add": 4,
+  "rom_latency": 0,
+  "comb_argmax": true,
+  "argmax_levels": 0,
+  "max_fan_in_per_layer": [
+   10,
+   8
+  ]
+ },
+ "argmax": {
+  "module": "argmax_c2_w6_l0",
+  "classes": 2,
+  "levels_per_stage": 0,
+  "latency": 0
+ },
+ "decision_latency_cycles": {
+  "mq_folded": 6
+ },
+ "val_fidelity": {
+  "table_path": 0.9419931523894733,
+  "folded_path": 0.9419931523894733,
+  "reference": 0.9419931523894733,
+  "per_qubit_folded": {
+   "4": 0.9419931523894733
+  }
+ },
+ "verify_split": "val",
+ "n_val_shots": 72000,
+ "n_sim_vectors": 200,
+ "fpga_part": "xczu7ev-ffvc1156-2-e",
+ "clock_ns": 5.0,
+ "sim_vectors": "synthetic (tools/tree_golden.py --synthesize 200 --seed 0)"
+}

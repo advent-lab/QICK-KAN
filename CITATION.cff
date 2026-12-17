@@ -1,0 +1,48 @@
+cff-version: 1.2.0
+message: "If you use QICK-KAN, please cite the paper below."
+title: "QICK-KAN: automated generation of QICK-compatible KAN-based qubit readout systems"
+type: software
+version: "1.0.0"
+license: MIT
+repository-code: "https://github.com/malifarooq/QICK-KAN"
+keywords:
+  - qubit readout
+  - FPGA
+  - Kolmogorov-Arnold networks
+  - QICK
+authors: &authors
+  - family-names: Farooq
+    given-names: Muhammad Ali
+    affiliation: Arizona State University
+  - family-names: Vashi
+    given-names: Vedant
+    affiliation: Arizona State University
+  - family-names: Moline
+    given-names: Caleb
+    affiliation: University of Arkansas
+  - family-names: Rajagopala
+    given-names: Abhi
+    affiliation: University of Arkansas
+  - family-names: Di Guglielmo
+    given-names: Giuseppe
+    affiliation: Fermi National Accelerator Laboratory
+  - family-names: Sussman
+    given-names: Sara
+    affiliation: Fermi National Accelerator Laboratory
+  - family-names: Harris
+    given-names: Philip C.
+    affiliation: Massachusetts Institute of Technology
+  - family-names: Tran
+    given-names: Nhan
+    affiliation: Fermi National Accelerator Laboratory
+  - family-names: Arora
+    given-names: Aman
+    affiliation: Arizona State University
+preferred-citation:
+  type: conference-paper
+  title: "QICK the KAN: An Automated Framework for Generating QICK-Compatible KAN-Based Qubit Readout Systems"
+  authors: *authors
+  collection-title: "Proceedings of the International Symposium on Field-Programmable Gate Arrays (ISFPGA '27)"
+  publisher:
+    name: ACM
+  year: 2027

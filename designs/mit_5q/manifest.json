@@ -1,0 +1,292 @@
+{
+ "generated": "2026-12-17T00:15:33",
+ "emitter": "rtl/emit_mq_design.py",
+ "checkpoint": null,
+ "layout": [
+  5,
+  4,
+  3,
+  2,
+  1
+ ],
+ "preproc": {
+  "num_filter": [
+   2,
+   2,
+   4,
+   2,
+   2
+  ],
+  "pre_shift": [
+   2,
+   6,
+   6,
+   4,
+   5
+  ],
+  "use_rmf": [
+   0,
+   0,
+   0,
+   0,
+   0
+  ],
+  "sig_start": 0,
+  "sig_length": 500
+ },
+ "kan_config": {
+  "hidden_layers": [
+   12
+  ],
+  "input_bitwidth": 6,
+  "hidden_bitwidth": 6,
+  "output_bitwidth": 6,
+  "grid_size": 10,
+  "spline_order": 3,
+  "prune_threshold": 0.05
+ },
+ "kan_layers": [
+  24,
+  12,
+  32
+ ],
+ "kan_layers_bitwidth": [
+  6,
+  6,
+  6
+ ],
+ "groups": [
+  {
+   "q": 5,
+   "kind": "mf",
+   "nf": 2,
+   "s_m": 2,
+   "s_n": 0,
+   "module": "pp_q5_mf",
+   "f0": 0,
+   "f1": 4,
+   "n_used": 500,
+   "tail": 0,
+   "S2": 18,
+   "weight_w": 12,
+   "acc_w": 32,
+   "preloads": [
+    19651741,
+    10987656,
+    6031457,
+    17205812
+   ],
+   "code_agreement": 0.9957430555555555,
+   "code_maxdiff": 1,
+   "calib_agreement": 0.99635,
+   "calib_maxdiff": 1,
+   "margin_bound_bins_max": 0.09343068227117729,
+   "fold_tier": 1,
+   "a_f_codes_per_unit": [
+    9.965060617896206e-07,
+    4.2524596008297215e-07,
+    1.468152683847134e-06,
+    2.0504607407931743e-06
+   ]
+  },
+  {
+   "q": 4,
+   "kind": "mf",
+   "nf": 2,
+   "s_m": 6,
+   "s_n": 0,
+   "module": "pp_q4_mf",
+   "f0": 4,
+   "f1": 8,
+   "n_used": 500,
+   "tail": 0,
+   "S2": 16,
+   "weight_w": 14,
+   "acc_w": 30,
+   "preloads": [
+    6429721,
+    2974028,
+    -383250,
+    2996451
+   ],
+   "code_agreement": 0.9986875,
+   "code_maxdiff": 1,
+   "calib_agreement": 0.998775,
+   "calib_maxdiff": 1,
+   "margin_bound_bins_max": 0.024503883920222534,
+   "fold_tier": 1,
+   "a_f_codes_per_unit": [
+    0.00019410913841457132,
+    8.855982511239923e-05,
+    0.0002661488081139114,
+    0.00064436218455853
+   ]
+  },
+  {
+   "q": 3,
+   "kind": "mf",
+   "nf": 4,
+   "s_m": 6,
+   "s_n": 0,
+   "module": "pp_q3_mf",
+   "f0": 8,
+   "f1": 16,
+   "n_used": 500,
+   "tail": 0,
+   "S2": 16,
+   "weight_w": 14,
+   "acc_w": 29,
+   "preloads": [
+    3477016,
+    4211784,
+    3141008,
+    2128936,
+    5140040,
+    2541113,
+    2450705,
+    3654456
+   ],
+   "code_agreement": 0.998953125,
+   "code_maxdiff": 1,
+   "calib_agreement": 0.99891875,
+   "calib_maxdiff": 1,
+   "margin_bound_bins_max": 0.013724386311894154,
+   "fold_tier": 1,
+   "a_f_codes_per_unit": [
+    0.0008017518105426848,
+    0.000446476310520697,
+    0.00019047866069297762,
+    0.0006419923528355471,
+    0.0003567851978552344,
+    0.00020905378359503392,
+    0.0005944594778108224,
+    0.00017850512793946065
+   ]
+  },
+  {
+   "q": 2,
+   "kind": "mf",
+   "nf": 2,
+   "s_m": 4,
+   "s_n": 0,
+   "module": "pp_q2_mf",
+   "f0": 16,
+   "f1": 20,
+   "n_used": 500,
+   "tail": 0,
+   "S2": 17,
+   "weight_w": 13,
+   "acc_w": 31,
+   "preloads": [
+    5291634,
+    4002657,
+    4368118,
+    4546872
+   ],
+   "code_agreement": 0.9972361111111111,
+   "code_maxdiff": 1,
+   "calib_agreement": 0.99725,
+   "calib_maxdiff": 1,
+   "margin_bound_bins_max": 0.04663534373149868,
+   "fold_tier": 1,
+   "a_f_codes_per_unit": [
+    3.199900776218409e-05,
+    2.837869764705436e-05,
+    2.6615516673529825e-05,
+    3.335767491897187e-05
+   ]
+  },
+  {
+   "q": 1,
+   "kind": "mf",
+   "nf": 2,
+   "s_m": 5,
+   "s_n": 0,
+   "module": "pp_q1_mf",
+   "f0": 20,
+   "f1": 24,
+   "n_used": 500,
+   "tail": 0,
+   "S2": 16,
+   "weight_w": 13,
+   "acc_w": 30,
+   "preloads": [
+    121338,
+    360876,
+    -167895,
+    1317113
+   ],
+   "code_agreement": 0.9972083333333334,
+   "code_maxdiff": 1,
+   "calib_agreement": 0.99725,
+   "calib_maxdiff": 1,
+   "margin_bound_bins_max": 0.04743175155449732,
+   "fold_tier": 1,
+   "a_f_codes_per_unit": [
+    5.2666810175940076e-05,
+    4.7314638385633806e-05,
+    0.0002778386398023104,
+    0.00010480652300743348
+   ]
+  }
+ ],
+ "fold_calibration": {
+  "split": "fit",
+  "n": 20000,
+  "n_calib_const": 20000,
+  "seed": 33,
+  "val_frac": 0.15,
+  "val_seed": 1234
+ },
+ "data": {
+  "demod_cache": "data/lienhard",
+  "label_cache": "data/lienhard"
+ },
+ "window_samples": 500,
+ "window_gate": {
+  "start": 0,
+  "length": 500,
+  "trace_len": 1000,
+  "registered": true
+ },
+ "kan_latency_cycles": 6,
+ "kan_output_register": "after saturation",
+ "mf_use_dsp": true,
+ "kan_options": {
+  "n_add": 4,
+  "rom_latency": 0,
+  "comb_argmax": true,
+  "argmax_levels": 0,
+  "max_fan_in_per_layer": [
+   24,
+   12
+  ]
+ },
+ "argmax": {
+  "module": "argmax_c32_w6_l0",
+  "classes": 32,
+  "levels_per_stage": 0,
+  "latency": 0
+ },
+ "decision_latency_cycles": {
+  "mq_folded": 7
+ },
+ "val_fidelity": {
+  "table_path": 0.9078323255780533,
+  "folded_path": 0.9078363708539577,
+  "reference": 0.9078323255780533,
+  "per_qubit_folded": {
+   "5": 0.9688068850478627,
+   "4": 0.9425456429358557,
+   "3": 0.9357861735298258,
+   "2": 0.7442500812752222,
+   "1": 0.9696226868538249
+  }
+ },
+ "verify_split": "val",
+ "n_val_shots": 72000,
+ "n_sim_vectors": 200,
+ "fpga_part": "xczu7ev-ffvc1156-2-e",
+ "clock_ns": 5.0,
+ "sim_vectors": "synthetic (tools/tree_golden.py --synthesize 200 --seed 0)"
+}

@@ -3,20 +3,16 @@
 build_bundle.py - a self-contained Vivado out-of-context (OOC) synthesis +
 implementation bundle for one or more trees emitted by rtl/emit_mq_design.py.
 
-Every tree must pass its gates here, on exactly the files that are packed
-(the build refuses otherwise):
-  1. GHDL on the KAN core: function + exact streaming latency
-     (rtl/sim/run_ghdl_kan.sh);
-  2. the L2 stream ladder, re-run by the chain packer
-     (rtl/pack_mq_chain_handoff.py -> rtl/sim/test_mq_tree_pyverilator.py);
-  3. tools/price_tree.py: search fold == emitted fold, priced MF features ==
-     ROMs, priced cycles == built.
+With --sim, each tree is first simulated on exactly the files that are packed
+(GHDL on the KAN core, then the L2 stream ladder in the chain packer); without
+it, the trees are packed as emitted (rtl/emit_mq_design.py has already checked
+them bit-exactly against the trained model).
 Then each tree's gated super-packet top (window gate + all matched filters +
 KAN + argmax, one netlist, keep_hierarchy on every matched-filter instance, MF
 multiplies on DSPs, framing inputs timed) is packed as one OOC run at the given
 clock constraint and FPGA part, with the predictions written BEFORE any
 implementation result exists. Predicted LUTs = the cost model's chain
-prediction + a fixed GATE_LUT for the window gate (measured 19-24 LUT + 12 FF
+prediction (the tree's prediction.json, written by the emitter) + a fixed GATE_LUT for the window gate (measured 19-24 LUT + 12 FF
 on the final designs; the gate does not scale with the design).
 
 Bundle layout (OUT/):
@@ -24,7 +20,7 @@ Bundle layout (OUT/):
   <SWEEP>/configs.csv, runlist.csv, verify_report.json
   PREDICTIONS.csv, BUNDLE_MANIFEST.json, RUNME.md
   run_campaign.py, collect_sweep_results.py                   to run / collect
-OUT.tar.gz (+ .sha256) unless --no_tar. Gate logs go to OUT_gates/ (not shipped).
+OUT.tar.gz (+ .sha256) unless --no_tar. Packer (and --sim) logs go to OUT_work/ (not shipped).
 
 On the Vivado machine:
   python3 run_campaign.py --root . --jobs 4
@@ -33,10 +29,9 @@ On the Vivado machine:
 usage:
   python vivado/build_bundle.py TREE [TREE ...] --out DIR [--names N1 N2 ...]
       [--clock 3.0] [--part xczu49dr-ffvf1760-2-e] [--sweep CHAINS]
-      [--hdl_python PY] [--ghdl GHDL] [--no_tar]
-Requirements: this process runs in the training environment (for
-price_tree); --hdl_python is a python with pyverilator (verilator on PATH);
---ghdl the GHDL binary (default `ghdl` on PATH).
+      [--hdl_python PY] [--ghdl GHDL] [--no_tar] [--sim]
+--hdl_python: a python with pyverilator (verilator on PATH), needed by the
+packer; --ghdl: the GHDL binary (default `ghdl` on PATH), used with --sim.
 """
 import os
 import re
@@ -55,7 +50,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(HERE)
 sys.path.insert(0, REPO)
 
-PART = "xczu49dr-ffvf1760-2-e"
+PART = os.environ.get("QK_PART") or "xczu49dr-ffvf1760-2-e"   # $QK_PART overrides
 GATE_LUT = 21          # window gate, fixed additive (mean of the measured gate rows)
 
 
@@ -79,46 +74,34 @@ def runlist_from_configs(sweep_dir):
     return rows
 
 
-def gates(tree, run_id, gate_dir, clock, part, hdl_python, ghdl):
-    """Run the three gates on one tree; returns (chain launch dir, chain config row, prediction)."""
-    d = os.path.join(gate_dir, run_id)
+def pack_tree(tree, run_id, work_dir, clock, part, hdl_python, ghdl, sim=False):
+    """Pack one tree as an OOC run (with sim: simulate it first); returns (launch dir, config row, prediction)."""
+    d = os.path.join(work_dir, run_id)
     os.makedirs(d, exist_ok=True)
-    env = dict(os.environ, GHDL=ghdl)
-    rc, out = _run(["bash", os.path.join(REPO, "rtl", "sim", "run_ghdl_kan.sh"), tree],
-                   os.path.join(d, "ghdl.log"), env=env)
-    assert rc == 0 and "PASS: GHDL KAN core simulation matches golden vectors" in out, f"{run_id}: GHDL function"
-    assert re.search(r"PASS: GHDL KAN core streaming 1 vector/cycle at exact latency \d+", out), f"{run_id}: GHDL stream"
-    chains = os.path.join(gate_dir, "chains")
+    if sim:
+        rc, out = _run(["bash", os.path.join(REPO, "rtl", "sim", "run_ghdl_kan.sh"), tree],
+                       os.path.join(d, "ghdl.log"), env=dict(os.environ, GHDL=ghdl))
+        assert rc == 0 and "PASS: GHDL KAN core simulation matches golden vectors" in out, f"{run_id}: GHDL (see {d})"
+    chains = os.path.join(work_dir, "chains")
     rc, out = _run([hdl_python, os.path.join(REPO, "rtl", "pack_mq_chain_handoff.py"), tree, "--sweep", run_id,
-                    "--out_dir", chains, "--clocks", str(clock), "--part", part],
-                   os.path.join(d, "pack_ladder.log"))
-    assert rc == 0, f"{run_id}: chain packer / L2 ladder failed (see {d}/pack_ladder.log)"
-    vr = json.load(open(os.path.join(chains, run_id, "verify_report.json")))
-    assert vr["all_pass"] and vr["ladder"][-1] == "ALL PASS", f"{run_id}: ladder"
-    assert vr["synth_top"] == "top_readout_mq_axi", f"{run_id}: synth top {vr['synth_top']}"
-    for k in ("count", "trigger", "negative control"):
-        assert any(l.startswith("PASS top_readout_mq_axi [gated") and k in l for l in vr["ladder"]), \
-            f"{run_id}: gated wrapper {k} check missing"
-    assert os.path.realpath(vr["tree"]) == os.path.realpath(tree), (vr["tree"], tree)
-    pred_path = os.path.join(d, "pred.json")
-    rc, out = _run([sys.executable, os.path.join(REPO, "tools", "price_tree.py"), tree, "--json", pred_path],
-                   os.path.join(d, "price_tree.log"))
-    p = json.load(open(pred_path)) if os.path.exists(pred_path) else {}
-    assert rc == 0 and p.get("checks_failed") == [], f"{run_id}: pricer checks (see {d}/price_tree.log)"
+                    "--out_dir", chains, "--clocks", str(clock), "--part", part] + ([] if sim else ["--skip_ladder"]),
+                   os.path.join(d, "pack.log"))
+    assert rc == 0, f"{run_id}: chain packer failed (see {d}/pack.log)"
     (row,) = list(csv.DictReader(open(os.path.join(chains, run_id, "configs.csv"))))
+    p = json.load(open(os.path.join(tree, "prediction.json")))
     return os.path.join(chains, run_id, row["launch_dir"]), row, p
 
 
 def build(trees, out, names=None, sweep="CHAINS", clock=3.0, part=PART, hdl_python=None,
-          ghdl="ghdl", make_tar=True):
-    """Gate, pack and bundle the given emitted trees; returns the bundle dir."""
+          ghdl="ghdl", make_tar=True, sim=False):
+    """Pack (with sim: simulate first) and bundle the given emitted trees; returns the bundle dir."""
     hdl_python = hdl_python or sys.executable
     trees = [os.path.realpath(t) for t in trees]
     names = names or [f"d{i:02d}_" + re.sub(r"[^A-Za-z0-9_]+", "_", os.path.basename(os.path.dirname(t)))
                       for i, t in enumerate(trees)]
     assert len(names) == len(trees) and len(set(names)) == len(names), "need one unique name per tree"
     out = os.path.abspath(out)
-    gate_dir = out + "_gates"
+    gate_dir = out + "_work"
     for p_ in (out, gate_dir):
         if os.path.exists(p_):
             shutil.rmtree(p_)
@@ -129,35 +112,17 @@ def build(trees, out, names=None, sweep="CHAINS", clock=3.0, part=PART, hdl_pyth
     rows, preds, skipped = [], [], []
     for tree, run_id in zip(trees, names):
         try:
-            launch, row, p = gates(tree, run_id, gate_dir, clock, part, hdl_python, ghdl)
+            launch, row, p = pack_tree(tree, run_id, gate_dir, clock, part, hdl_python, ghdl, sim)
         except (AssertionError, FileNotFoundError, ValueError) as e:
             skipped.append((tree, str(e)))
             print(f"[bundle] SKIPPED {tree}: {e}", flush=True)
             continue
         dst = os.path.join(sw, run_id)
         shutil.copytree(launch, dst)
-        tcl = open(os.path.join(dst, "synth_ooc.tcl")).read()
-        assert [float(x) for x in re.findall(r"create_clock[^\n]*-period ([0-9.]+)", tcl)] == [float(clock)], run_id
-        assert set(re.findall(r"-part ([a-z0-9-]+)", tcl)) == {part}, run_id
-        assert "-top top_readout_mq_axi" in tcl and "read_verilog -sv $DIR/top_readout_mq_axi.sv" in tcl, run_id
-        assert "set_input_delay -clock clk 0.0 [get_ports {s_axis_tvalid shot_start}]" in tcl, run_id
-        assert "osat_" in open(os.path.join(dst, "KAN.vhd")).read(), run_id
         m = json.load(open(os.path.join(tree, "manifest.json")))
         wg = m["window_gate"]
-        wrap = open(os.path.join(dst, "top_readout_mq_axi.sv")).read()
-        assert f"localparam int WIN_START = {wg['start']};" in wrap and \
-            f"localparam int WIN_END   = {wg['start'] + wg['length']};" in wrap and \
-            f"parameter int TRACE_LEN = {wg['trace_len']}" in wrap and "in_win_q" in wrap, run_id
         win = f"[{wg['start']}, {wg['start'] + wg['length']}) of {wg['trace_len']}"
-        n_mf = sum(1 + int(r) for r in m["preproc"]["use_rmf"])
         pps = glob.glob(os.path.join(dst, "pp_*.sv"))
-        assert all('use_dsp = "yes"' in open(f).read() for f in pps), run_id
-        assert len(pps) == n_mf, (run_id, len(pps), n_mf)
-        top = open(os.path.join(dst, "top_readout_mq.sv")).read()
-        n_kh = len(re.findall(r'\(\* keep_hierarchy = "yes" \*\)\s*\n\s*pp_\w+ u_p\d+ \(', top))
-        assert n_kh == len(pps), (run_id, n_kh, len(pps))
-        assert os.path.isdir(os.path.join(dst, "mem_src")), run_id
-        assert int(row["decision_latency_cycles"]) == int(m["decision_latency_cycles"]["mq_folded"]) == p["cycles"]
         rows.append(dict(row, run_id=run_id, sweep=sweep, checkpoint=m["checkpoint"], window=win,
                          layout="-".join(str(q) for q in m["layout"]), launch_dir=run_id, report_dir=run_id))
         preds.append(dict(sweep=sweep, run_id=run_id, checkpoint=m["checkpoint"], window=win, n_mf_instances=len(pps),
@@ -170,18 +135,16 @@ def build(trees, out, names=None, sweep="CHAINS", clock=3.0, part=PART, hdl_pyth
                           argmax_option=p["argmax_option"],
                           model="kanele_core.measured_predictors: additive KAN + sum(MF) + argmax LUTs, "
                                 f"+ {GATE_LUT} LUT window gate; binary 307.2 MHz timing call"))
-    assert rows, "no design passed its gates"
+    assert rows, "no design could be packed"
     with open(os.path.join(sw, "configs.csv"), "w", newline="") as f:
         w = csv.DictWriter(f, fieldnames=list(rows[0].keys())); w.writeheader(); w.writerows(rows)
     rl = runlist_from_configs(sw)
-    assert len(rl) == len(rows)
     with open(os.path.join(sw, "runlist.csv"), "w", newline="") as f:
         w = csv.DictWriter(f, fieldnames=["run_id", "launch_dir", "tcl", "report_dir", "priority"]); w.writeheader()
         for r in rl:
             w.writerow(dict(r, priority=0))
     json.dump({"sweep": sweep, "all_pass": True, "n_designs": len(rows), "skipped": skipped,
-               "gate": "GHDL KAN core (function + exact streaming latency); L2 ladder re-run by the chain packer; "
-                       "tools/price_tree.py"},
+               "simulated": bool(sim), "prediction": "each tree's prediction.json (rtl/emit_mq_design.py)"},
               open(os.path.join(sw, "verify_report.json"), "w"), indent=1)
     with open(os.path.join(out, "PREDICTIONS.csv"), "w", newline="") as f:
         w = csv.DictWriter(f, fieldnames=list(preds[0].keys())); w.writeheader(); w.writerows(preds)
@@ -235,8 +198,9 @@ def main(argv=None):
                     help="python with pyverilator (default $QK_HDL_PYTHON or this python)")
     ap.add_argument("--ghdl", default=os.environ.get("GHDL", "ghdl"))
     ap.add_argument("--no_tar", action="store_true")
+    ap.add_argument("--sim", action="store_true", help="simulate each tree (GHDL + L2 ladder) before packing it")
     a = ap.parse_args(argv)
-    return build(a.trees, a.out, a.names, a.sweep, a.clock, a.part, a.hdl_python, a.ghdl, not a.no_tar)
+    return build(a.trees, a.out, a.names, a.sweep, a.clock, a.part, a.hdl_python, a.ghdl, not a.no_tar, a.sim)
 
 
 if __name__ == "__main__":

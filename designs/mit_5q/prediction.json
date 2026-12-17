@@ -1,0 +1,56 @@
+{
+ "layout": [
+  5,
+  4,
+  3,
+  2,
+  1
+ ],
+ "val_fidelity_folded": 0.9078363708539577,
+ "cost": 0.8410201659236384,
+ "pred_total_lut": 7807.001938825015,
+ "pred_kan_lut": 5476.629456505669,
+ "pred_mf_lut": 2027.3724823193456,
+ "pred_dsp": 10.0,
+ "pred_period_ns": 2.981682841999504,
+ "pred_meets_307": true,
+ "cycles": 7,
+ "decision_latency_ns_at_307": 22.785,
+ "argmax_option": "l0",
+ "active_edges": [
+  285,
+  384
+ ],
+ "fold": [
+  {
+   "module": "pp_q5_mf",
+   "S2": 18,
+   "W": 12,
+   "tier": 1
+  },
+  {
+   "module": "pp_q4_mf",
+   "S2": 16,
+   "W": 14,
+   "tier": 1
+  },
+  {
+   "module": "pp_q3_mf",
+   "S2": 16,
+   "W": 14,
+   "tier": 1
+  },
+  {
+   "module": "pp_q2_mf",
+   "S2": 17,
+   "W": 13,
+   "tier": 1
+  },
+  {
+   "module": "pp_q1_mf",
+   "S2": 16,
+   "W": 13,
+   "tier": 1
+  }
+ ]
+}

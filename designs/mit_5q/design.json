@@ -1,0 +1,73 @@
+{
+ "name": "mit_5q",
+ "experiment": "MIT 5 Qubit",
+ "role": "headline",
+ "track": "lienhard",
+ "window_end": 500,
+ "vector": [
+  2,
+  2,
+  4,
+  2,
+  2,
+  2,
+  6,
+  6,
+  4,
+  5,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  500,
+  12,
+  0,
+  24,
+  0,
+  2,
+  3,
+  1
+ ],
+ "layout": [
+  5,
+  4,
+  3,
+  2,
+  1
+ ],
+ "window_samples": [
+  0,
+  500
+ ],
+ "kan_layers": [
+  24,
+  12,
+  32
+ ],
+ "decision_cycles": 7,
+ "test": {
+  "fidelity_mean": 0.9076,
+  "fidelity_sd": 7e-05,
+  "n_seeds": 5,
+  "per_qubit_mean": {
+   "5": 0.96786,
+   "4": 0.94293,
+   "3": 0.93711,
+   "2": 0.74272,
+   "1": 0.96955
+  }
+ },
+ "post_route": {
+  "tool": "Vivado 2022.2",
+  "part": "xczu49dr-ffvf1760-2-e",
+  "clock_constraint_ns": 3.0,
+  "lut": 8077,
+  "lut_window_gate": 21,
+  "ff": 2570,
+  "dsp": 10,
+  "bram": 0,
+  "achievable_period_ns": 3.13
+ }
+}

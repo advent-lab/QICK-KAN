@@ -558,7 +558,7 @@ def _cost_one(result, weights, predictors, opt, *, realization, n_qubits, window
         clk_ns = max(clk_ns, float(arg_info["clk_ns"]))
         oob.extend(arg_info["oob"])
     area_equiv = total_luts + 32.0 * dsp_ext
-    area_norm = 10000.0 if opt is None else 25000.0
+    area_norm = 10000.0 if opt is None else AREA_NORM_LUT
     area_pen = (total_luts if area_luts_only else area_equiv) / area_norm
     cycles_total = 1 + enc_cycles + int(kan_pred["latency_cycles"]) + arg_cycles
     cycles_obj = bool(predictors.get("cycles_objective")) and opt is not None
@@ -606,7 +606,7 @@ def _cost_one(result, weights, predictors, opt, *, realization, n_qubits, window
         info["out_of_box"] = sorted(set(oob))
         info.update(kan_pred.get("info", {}))
     if cycles_obj:
-        info["objective"] = "exact cycles x 3.255 ns + 1000 x [not meets QICK timing]"
+        info["objective"] = f"exact cycles x {QICK_PERIOD_NS} ns + {TIMING_FAIL_COST:g} x [not meets the target clock]"
         info["meets_timing_qick"] = meets
         info["timing_penalty"] = 0.0 if meets else TIMING_FAIL_COST
         info["predicted_period_ns"] = clk_ns
@@ -806,7 +806,18 @@ def mf_final_features(n_used, nf, s_m, in_bits, weight_w, S2, acc_w, mromc, mtra
             "MROMC": float(mromc), "MTRANS": float(mtrans)}
 
 
-FINAL_FIT_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fits", "final_area_v12f.json")
+# Deployment targets. The defaults are the paper's: QICK's 307.2 MHz clock on the ZCU216's
+# xczu49dr-ffvf1760-2-e, with the cost models fitted to post-route results on that part.
+# Each one can be set from the environment (configs/*.env set them all).
+def _env_float(name, default):
+    v = os.environ.get(name, "")
+    return float(v) if v.strip() else float(default)
+
+
+FINAL_FIT_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)),          # part-specific fit;
+                              os.environ.get("QK_COST_FIT") or "fits/final_area_v12f.json")   # relative = repo
+TARGET_PART = os.environ.get("QK_PART") or "xczu49dr-ffvf1760-2-e"   # the part FINAL_FIT_PATH was fitted on
+AREA_NORM_LUT = _env_float("QK_AREA_NORM", 25000.0)      # LUT-equivalents that count 1.0 in the objective
 _FINAL_FIT = None
 
 
@@ -1051,7 +1062,7 @@ def argmax_measured(n_classes, out_bits, clk_budget_ns, opt, other_cycles=None):
             "levels_per_stage": lvl, "oob": oob}
 
 
-QICK_PERIOD_NS = 3.255          # 307.2 MHz, the QICK state-discrimination clock
+QICK_PERIOD_NS = _env_float("QK_CLOCK_NS", 3.255)     # target clock period; 3.255 ns = QICK's 307.2 MHz
 TIMING_FAIL_COST = 1000.0
 
 
@@ -1087,11 +1098,11 @@ def argmax_qick(n_classes, out_bits, opt, meets=meets_timing_interim):
             "levels_per_stage": lvl, "meets": meets(_achievable(clk, key_c, key_w)), "oob": oob}
 
 
-FINAL_MAX_CHAIN_LUT = 50000.0
+FINAL_MAX_CHAIN_LUT = _env_float("QK_MAX_LUT", 50000.0)   # largest pipeline the timing model is trusted for
 
 
 def final_meets_timing(period_ns):
-    """Predicted chain period within guard band of 3.255 ns."""
+    """Predicted chain period within the guard band of the target period."""
     t = final_fit()["timing"]
     return float(period_ns) <= QICK_PERIOD_NS - float(t["delta"])
 
@@ -1161,7 +1172,7 @@ def argmax_final(n_classes, out_bits, opt, kan_lut):
     pick = next((c for c in cand if final_meets_timing(c[3])), None)
     if pick is None:
         pick = min(cand, key=lambda c: c[3])
-        oob.append("argmax:no option is predicted to meet 307.2 MHz")
+        oob.append(f"argmax:no option is predicted to meet {QICK_PERIOD_NS} ns")
     cyc, name, lvl, per = pick
     return {"latency_cycles": cyc, "LUTs": A[name]["lut"], "clk_ns": per, "levels_per_stage": lvl,
             "meets": final_meets_timing(per), "option": name, "oob": oob}
@@ -1173,7 +1184,11 @@ def buildable_options(result):
 
 
 def latency_target_ns(n_qubits):
-    """Latency target: 24 ns for single-qubit, 32 ns for multi-qubit."""
+    """Latency normalizer T* of the objective: $QK_LATENCY_TARGET_NS if set, else 24 ns for one qubit
+    and 32 ns for several."""
+    v = os.environ.get("QK_LATENCY_TARGET_NS", "")
+    if v.strip():
+        return float(v)
     return 24.0 if int(n_qubits) == 1 else 32.0
 
 

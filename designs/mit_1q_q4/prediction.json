@@ -1,0 +1,28 @@
+{
+ "layout": [
+  4
+ ],
+ "val_fidelity_folded": 0.9419931523894733,
+ "cost": 0.5504960787510965,
+ "pred_total_lut": 1202.5744667207941,
+ "pred_kan_lut": 711.4353969832486,
+ "pred_mf_lut": 488.1390697375457,
+ "pred_dsp": 2.0,
+ "pred_period_ns": 2.6189509456738467,
+ "pred_meets_307": true,
+ "cycles": 6,
+ "decision_latency_ns_at_307": 19.53,
+ "argmax_option": "comb2",
+ "active_edges": [
+  77,
+  16
+ ],
+ "fold": [
+  {
+   "module": "pp_q4_mf",
+   "S2": 16,
+   "W": 16,
+   "tier": 1
+  }
+ ]
+}
